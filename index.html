@@ -1,0 +1,690 @@
+<title>Psycle</title>
+<meta name="claude:search" content="Psycle is a private menstrual cycle and period tracker that runs in the browser. Mark period start and end dates on a calendar, log daily mood, flow, pain, symptoms and notes, see predictions for the next period, cycle phases and charts, and export a PDF report. Soft pink glassmorphism design, PIN lock or guest mode, data stored only on the device.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: frosted-glass sidebar + one content column; sidebar becomes a scrolling pill bar on phones. */
+:root{
+  --bg:#FFFFFF; --grad:#FFD9E8; --glass:rgba(255,255,255,.88); --glass-b:#FFFFFF;
+  --shadow:rgba(224,86,140,.16); --line:#F7CFE0; --fg:#4A2C3F; --muted:#86607A;
+  --accent:#F27BA8; --btn:#D13F7C; --on-btn:#FFFFFF; --soft:#FFEAF3;
+  --period:#D13F7C; --on-period:#FFFFFF; --pred:#FFD3E5;
+  --ph-m:#E0568C; --ph-f:#EE86AF; --ph-o:#F6AECB; --ph-l:#FBD3E4;
+  --danger:#B3261E; --field:#FFFFFF; color-scheme:light;
+  --font-body:'Plus Jakarta Sans',system-ui,'Segoe UI',Roboto,sans-serif;
+  --font-display:'Fraunces',Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5;
+  background-image:linear-gradient(180deg,var(--grad),var(--bg) 520px);background-repeat:no-repeat}
+button,input,textarea,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--font-display);margin:0;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(1.7rem,3vw,2.2rem)} h2{font-size:1.35rem} h3{font-size:1.1rem}
+p{margin:0}
+.muted{color:var(--muted)} .small{font-size:13px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.glass{background:var(--glass);border:1px solid var(--glass-b);border-radius:22px;
+  box-shadow:0 10px 32px var(--shadow);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.pad{padding:22px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.between{justify-content:space-between}
+
+/* shell */
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;max-width:1180px;margin:0 auto;
+  padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;padding:18px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;gap:10px;align-items:center}
+.brand b{font-family:var(--font-display);font-size:1.4rem;display:block;line-height:1}
+.brand small{color:var(--muted);font-size:12px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav button{display:flex;gap:10px;align-items:center;border:0;background:transparent;padding:10px 12px;border-radius:14px;cursor:pointer;text-align:left;color:var(--fg);font-weight:500;white-space:nowrap}
+.nav button:hover{background:var(--soft)}
+.nav button[aria-current="page"]{background:linear-gradient(135deg,#DE4C88,#C73375);color:var(--on-btn);font-weight:600}
+.nav svg{width:19px;height:19px;flex:none}
+.side-foot{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted)}
+.main{min-width:0;display:flex;flex-direction:column;gap:18px}
+.head p{color:var(--muted);margin-top:6px;max-width:62ch}
+@media(max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr);gap:16px}
+  .side{position:static;padding:14px;gap:12px}
+  .nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .side-foot{flex-direction:row;align-items:center;justify-content:space-between}
+}
+
+/* controls */
+.btn{border:1px solid transparent;background:linear-gradient(135deg,#DE4C88,#C73375);color:var(--on-btn);border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer;transition:transform .12s,opacity .12s}
+.btn:hover{transform:translateY(-1px)} .btn:active{transform:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.sm{padding:6px 14px;font-size:13px}
+.link{border:0;background:none;color:var(--btn);text-decoration:underline;cursor:pointer;padding:4px}
+.field{display:flex;flex-direction:column;gap:6px;text-align:left}
+.field label{font-weight:600;font-size:13px}
+input[type=text],input[type=password],input[type=date],textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+textarea{resize:vertical;min-height:96px}
+input[type=range]{width:100%;accent-color:var(--btn)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--field);border-radius:999px;padding:7px 15px;cursor:pointer;font-weight:500}
+.chip:hover{background:var(--soft)}
+.chip.on{background:var(--btn);color:var(--on-btn);border-color:var(--btn)}
+.toggle{display:flex;gap:12px;align-items:center}
+.toggle input{width:20px;height:20px;accent-color:var(--btn)}
+
+/* stat cards */
+.stat{padding:18px 20px}
+.stat .k{color:var(--muted);font-size:13px;font-weight:600}
+.stat .v{font-family:var(--font-display);font-size:2rem;font-weight:700;color:var(--btn);line-height:1.2;margin-top:4px}
+.stat .s{font-size:13px;color:var(--muted)}
+
+/* dashboard */
+.hello h1{margin-bottom:4px}
+.countdown{font-family:var(--font-display);font-size:1.25rem}
+.ringbox{display:flex;flex-direction:column;align-items:center;gap:12px}
+.ring{width:min(100%,230px);height:auto}
+.ring .arc{fill:none;stroke-width:20}
+.ring .track{fill:none;stroke:var(--line);stroke-width:20}
+.ring .mark{fill:var(--btn);stroke:var(--bg);stroke-width:3}
+.ring text{fill:var(--fg);text-anchor:middle}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.entries{display:flex;flex-direction:column;gap:8px}
+.entry{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;text-align:left;width:100%;border:1px solid var(--line);background:var(--field);border-radius:14px;padding:11px 14px;cursor:pointer}
+.entry:hover{background:var(--soft)}
+.entry b{font-weight:600} .entry span{color:var(--muted);font-size:13px;min-width:0;overflow-wrap:anywhere}
+
+/* calendar */
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .wd{text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:4px 0}
+.day{aspect-ratio:1/1;min-height:40px;border-radius:14px;border:2px solid transparent;background:var(--field);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:600;position:relative;padding:0}
+.day.blank{background:transparent;cursor:default}
+.day.pred{background:var(--pred)}
+.day.per{background:var(--period);color:var(--on-period)}
+.day.today{border-color:var(--fg)}
+.day.sel{outline:3px solid var(--accent);outline-offset:1px}
+.day.fut{opacity:.8}
+.day .dot{width:5px;height:5px;border-radius:50%;background:currentColor;position:absolute;bottom:6px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:5px;margin-right:6px;vertical-align:-2px;border:1px solid var(--line)}
+
+/* log */
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec>b{font-size:14px}
+.counter{font-size:12px;color:var(--muted);text-align:right}
+
+/* bars + charts */
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(70px,130px) minmax(0,1fr) 32px;gap:10px;align-items:center;font-size:13px}
+.bt{height:12px;background:var(--line);border-radius:99px;overflow:hidden}
+.bt i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bv{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.colchart{width:100%;height:auto}
+.colchart rect{fill:var(--accent)} .colchart text{fill:var(--muted);font-size:11px;text-anchor:middle;font-family:var(--font-body)}
+.colchart line{stroke:var(--line)}
+
+/* phases */
+.phase{display:flex;flex-direction:column;gap:8px}
+.phase .top{display:flex;align-items:center;gap:10px}
+.phase .dotp{width:18px;height:18px;border-radius:50%;flex:none}
+.phase .here{margin-left:auto;font-size:12px;font-weight:700;background:var(--btn);color:var(--on-btn);padding:3px 10px;border-radius:99px}
+.phase.cur{outline:2px solid var(--btn)}
+
+/* report */
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:700;white-space:nowrap}
+
+/* welcome */
+.welcome{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wcard{width:min(100%,430px);padding:34px 30px;display:flex;flex-direction:column;gap:18px;text-align:center;align-items:stretch}
+.wcard .logo{display:flex;flex-direction:column;align-items:center;gap:8px}
+.wcard .logo b{font-family:var(--font-display);font-size:2.6rem;line-height:1}
+.err{color:var(--danger);font-size:13px;min-height:1em}
+
+/* toast + modal */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:50;background:var(--fg);color:var(--bg);padding:11px 20px;border-radius:99px;font-weight:600;max-width:min(92vw,520px);text-align:center;box-shadow:0 8px 28px var(--shadow)}
+.toast.bad{background:var(--danger);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(40,15,30,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+.dlg{background:var(--bg);width:min(100%,420px);padding:24px;display:flex;flex-direction:column;gap:12px}
+.dlg p{white-space:pre-line;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div id="app"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ================= constants (AppConstants.java) ================= */
+var LIM={cycleMin:15,cycleMax:60,cycleDef:28,periodDef:5,periodMax:15,luteal:14,notes:500,tag:20,name:30};
+var OPT={
+  flow:['None','Light','Medium','Heavy'],
+  mood:['Happy','Sad','Irritated','Anxious','Calm','Emotional'],
+  energy:['Low','Medium','High'],
+  skin:['Clear','Acne','Oily','Dry'],
+  sleep:['Poor','Average','Good'],
+  symptoms:['Cramps','Headache','Bloating','Fatigue','Breast tenderness','Back pain']
+};
+var PH={M:'Menstrual',F:'Follicular',O:'Ovulatory',L:'Luteal',U:'Unknown'};
+var PHVAR={Menstrual:'--ph-m',Follicular:'--ph-f',Ovulatory:'--ph-o',Luteal:'--ph-l'};
+var NAV=[['dashboard','Dashboard','dashboard'],['calendar','Calendar','calendar'],['log','Daily Log','log'],
+  ['insights','Insights','insights'],['phases','Cycle Phases','phases'],['report','PDF Report','report'],['settings','Settings & Privacy','lock']];
+var KEYS={user:'psycle.user',cycles:'psycle.cycles',entries:'psycle.entries'};
+
+/* ================= storage (FileStorage.java -> localStorage, with in-memory fallback) ================= */
+var mem={};
+function sget(k){try{var v=localStorage.getItem(k);if(v!==null)return v;}catch(e){}return mem[k]!==undefined?mem[k]:null;}
+function sset(k,v){mem[k]=v;try{localStorage.setItem(k,v);}catch(e){}}
+function sdel(k){delete mem[k];try{localStorage.removeItem(k);}catch(e){}}
+
+/* ================= date helpers (DateUtils.java) ================= */
+function pad(n){return String(n).padStart(2,'0');}
+function fmt(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parse(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function today(){var n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());}
+function addDays(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);}
+function diff(a,b){return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/864e5);}
+function nice(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+function short(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});}
+function isFuture(d){return diff(today(),d)>0;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function $(s,r){return (r||document).querySelector(s);}
+
+/* ================= state ================= */
+var S={page:'dashboard',authed:false,guest:false,sample:false,
+  user:{name:'',pinHash:'',lock:true},cycles:[],entries:{},
+  calMonth:null,selDate:null,logDate:null};
+var F=null; // daily log form (the unsaved state of the form)
+
+function loadAll(){
+  try{var u=JSON.parse(sget(KEYS.user));if(u&&typeof u==='object')S.user={name:String(u.name||''),pinHash:String(u.pinHash||''),lock:u.lock!==false};}catch(e){}
+  try{var c=JSON.parse(sget(KEYS.cycles));S.cycles=Array.isArray(c)?c.filter(function(x){return x&&/^\d{4}-\d{2}-\d{2}$/.test(x.start);}).map(function(x){return {start:x.start,end:/^\d{4}-\d{2}-\d{2}$/.test(x.end||'')?x.end:null};}):[];}catch(e){S.cycles=[];}
+  try{var e2=JSON.parse(sget(KEYS.entries));S.entries=(e2&&typeof e2==='object'&&!Array.isArray(e2))?e2:{};}catch(e){S.entries={};}
+}
+function persist(){
+  if(S.guest)return;
+  sset(KEYS.user,JSON.stringify(S.user));sset(KEYS.cycles,JSON.stringify(S.cycles));sset(KEYS.entries,JSON.stringify(S.entries));
+}
+
+/* ================= CycleCalculator.java ================= */
+var C={
+  has:function(){return S.cycles.length>0;},
+  sorted:function(){return S.cycles.slice().sort(function(a,b){return a.start<b.start?-1:a.start>b.start?1:0;});},
+  lastStart:function(){var s=C.sorted();return s.length?parse(s[s.length-1].start):null;},
+  lengths:function(){var s=C.sorted(),o=[];for(var i=1;i<s.length;i++){var l=diff(parse(s[i-1].start),parse(s[i].start));if(l>=LIM.cycleMin&&l<=LIM.cycleMax)o.push(l);}return o;},
+  avgCycle:function(){var l=C.lengths();if(!l.length)return LIM.cycleDef;return Math.round(l.reduce(function(a,b){return a+b;},0)/l.length);},
+  avgPeriod:function(){var t=0,n=0;S.cycles.forEach(function(c){if(c.end){t+=diff(parse(c.start),parse(c.end))+1;n++;}});return n?Math.round(t/n):LIM.periodDef;},
+  inconsistent:function(){var l=C.lengths();if(l.length<2)return false;return Math.max.apply(null,l)-Math.min.apply(null,l)>7;},
+  next:function(){var ls=C.lastStart();return ls?addDays(ls,C.avgCycle()):null;},
+  lastDay:function(c){ // last day shown for a period (an open period is capped)
+    if(c.end)return parse(c.end);
+    var cap=addDays(parse(c.start),LIM.periodMax-1),t=today();return cap<t?cap:t;},
+  isPeriodDay:function(d){return S.cycles.some(function(c){return d>=parse(c.start)&&d<=C.lastDay(c);});},
+  cycleAt:function(d){for(var i=0;i<S.cycles.length;i++){var c=S.cycles[i];if(d>=parse(c.start)&&d<=C.lastDay(c))return c;}return null;},
+  isPredicted:function(d){var n=C.next();if(!n)return false;return d>=n&&d<=addDays(n,C.avgPeriod()-1);},
+  dayFor:function(d){var best=null;S.cycles.forEach(function(c){var s=parse(c.start);if(s<=d&&(!best||s>best))best=s;});return best?diff(best,d)+1:0;},
+  currentDay:function(){return C.dayFor(today());},
+  daysUntil:function(){var n=C.next();return n?diff(today(),n):0;},
+  phaseFor:function(day,len,per){
+    if(day<=0)return PH.U; if(day<=per)return PH.M;
+    var ov=len-LIM.luteal; if(day<ov-1)return PH.F; if(day<=ov+1)return PH.O; return PH.L;},
+  currentPhase:function(){return C.has()?C.phaseFor(C.currentDay(),C.avgCycle(),C.avgPeriod()):PH.U;},
+  range:function(phase,len,per){
+    var ov=len-LIM.luteal,f,t;
+    if(phase===PH.M){f=1;t=per;}else if(phase===PH.F){f=per+1;t=ov-2;}else if(phase===PH.O){f=ov-1;t=ov+1;}else{f=ov+2;t=len;}
+    if(t<f)t=f;return 'Days '+f+'-'+t;},
+  note:function(){
+    if(!C.has())return 'Start tracking your cycle.';
+    var n=C.lengths().length;
+    if(n===0)return 'Preliminary estimate based on a default '+LIM.cycleDef+'-day cycle. Log more periods for a better prediction.';
+    if(C.inconsistent())return 'Your cycle lengths vary quite a bit, so this prediction may be less reliable. This is an estimate, not medical advice.';
+    return 'Estimate based on '+n+' recorded cycle(s). This is not medical advice.';}
+};
+
+/* ================= InsightsService.java ================= */
+function entryList(){return Object.keys(S.entries).sort().map(function(k){return S.entries[k];});}
+function count(map,key){key=(key||'').trim();if(!key)return;map[key]=(map[key]||0)+1;}
+var I={
+  symptoms:function(){var m={};entryList().forEach(function(e){(e.symptoms||[]).forEach(function(s){count(m,s.name);});});return m;},
+  moods:function(){var m={};entryList().forEach(function(e){count(m,e.mood);});return m;},
+  flows:function(){var m={};entryList().forEach(function(e){if(e.flow!=='None')count(m,e.flow);});return m;},
+  byDay:function(){var m={};entryList().forEach(function(e){var d=C.dayFor(parse(e.date));if(d>=1&&d<=LIM.cycleMax)m[d]=(m[d]||0)+(e.symptoms||[]).length;});return m;},
+  sort:function(m){return Object.keys(m).map(function(k){return [k,m[k]];}).sort(function(a,b){return b[1]-a[1]||(a[0]<b[0]?-1:1);});},
+  top:function(m){var s=I.sort(m);return s.length?s[0][0]:'None';},
+  avgPain:function(){var l=entryList();if(!l.length)return 0;return l.reduce(function(a,e){return a+e.pain;},0)/l.length;}
+};
+
+/* ================= period records (DataManager.java) ================= */
+function addPeriodStart(ds){
+  var d=parse(ds);
+  if(isFuture(d))throw new Error('A period start date cannot be in the future.');
+  if(C.isPeriodDay(d))throw new Error('This date is already part of a recorded period.');
+  S.cycles.push({start:ds,end:null});persist();
+}
+function setPeriodEnd(ds){
+  var d=parse(ds);
+  if(isFuture(d))throw new Error('A period end date cannot be in the future.');
+  var t=null;S.cycles.forEach(function(c){if(parse(c.start)<=d&&(!t||c.start>t.start))t=c;});
+  if(!t)throw new Error('Mark a period start before this date first.');
+  if(diff(parse(t.start),d)+1>LIM.periodMax)throw new Error('A period longer than '+LIM.periodMax+' days looks wrong. Check the dates.');
+  t.end=ds;persist();
+}
+function removePeriod(ds){
+  var d=parse(ds),n=S.cycles.length;
+  S.cycles=S.cycles.filter(function(c){return !(d>=parse(c.start)&&d<=C.lastDay(c));});
+  if(S.cycles.length!==n){persist();return true;}return false;
+}
+
+/* ================= helpers: hash, toast, confirm ================= */
+async function hashPin(pin){
+  var s='psycle-salt:'+pin;
+  try{var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');}
+  catch(e){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return 'f'+(h>>>0).toString(16);}
+}
+var toastTimer=null;
+function toast(msg,bad){
+  var old=$('.toast');if(old)old.remove();clearTimeout(toastTimer);
+  var t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.setAttribute('role',bad?'alert':'status');t.textContent=msg;
+  document.body.appendChild(t);toastTimer=setTimeout(function(){t.remove();},bad?4500:2800);
+}
+function ask(title,msg,ok,danger){
+  return new Promise(function(res){
+    var d=document.createElement('div');d.className='modal';
+    d.innerHTML='<div class="dlg glass" role="alertdialog" aria-modal="true"><h3>'+esc(title)+'</h3><p>'+esc(msg)+'</p><div class="row between"><button class="btn ghost" data-v="0">Cancel</button><button class="btn '+(danger?'danger':'')+'" data-v="1">'+esc(ok||'Confirm')+'</button></div></div>';
+    document.body.appendChild(d);
+    function done(v){document.removeEventListener('keydown',key);d.remove();res(v);}
+    function key(e){if(e.key==='Escape')done(false);}
+    document.addEventListener('keydown',key);
+    d.addEventListener('click',function(e){var b=e.target.closest('[data-v]');if(b)done(b.dataset.v==='1');else if(e.target===d)done(false);});
+    d.querySelector('[data-v="0"]').focus();
+  });
+}
+
+/* ================= icons ================= */
+var ICON={
+  dashboard:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  log:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6"/>',
+  insights:'<path d="M5 20V11M11 20V4M17 20v-8M2 20h20"/>',
+  phases:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18"/>',
+  report:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14h7M9 18h5"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+};
+function icon(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>';}
+var MARK='<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.2 4.2 6.5 7.4 6.5 11.6a6.5 6.5 0 0 1-13 0c0-4.200 3.300-7.400 6.500-11.600z" fill="var(--accent)"/><path d="M12 8c1.500 2 3 3.500 3 5.500a3 3 0 0 1-6 0c0-2 1.500-3.500 3-5.500z" fill="var(--bg)" opacity=".75"/></svg>';
+
+/* ================= sample data ================= */
+function sampleData(){
+  var t=today(),offs=[-123,-95,-68,-39,-11],lens=[5,6,5,6,5];
+  S.cycles=offs.map(function(o,i){var s=addDays(t,o),e=addDays(s,lens[i]-1);return {start:fmt(s),end:e<=t?fmt(e):null};});
+  S.entries={};
+  var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  function pick(a){return a[Math.floor(rnd()*a.length)];}
+  for(var o=-70;o<=0;o++){
+    if(rnd()<0.4&&o!==0)continue;
+    var d=addDays(t,o),day=C.dayFor(d);if(day<1)continue;
+    var ph=C.phaseFor(day,28,5),e={date:fmt(d),flow:'None',pain:0,mood:'Calm',energy:'Medium',skin:'Clear',sleep:'Average',symptoms:[],notes:''};
+    if(day<=5){e.flow=['Medium','Heavy','Medium','Light','Light'][day-1];e.pain=2+Math.floor(rnd()*3);e.mood=pick(['Sad','Irritated','Emotional','Calm']);e.energy='Low';e.symptoms=[pick(['Cramps','Back pain']),pick(['Fatigue','Headache'])];e.sleep=pick(['Poor','Average']);}
+    else if(ph===PH.F){e.mood=pick(['Happy','Calm']);e.energy='High';e.sleep='Good';e.pain=Math.floor(rnd()*2);}
+    else if(ph===PH.O){e.mood='Happy';e.energy='High';e.skin='Oily';e.pain=Math.floor(rnd()*2);}
+    else{e.mood=pick(['Irritated','Anxious','Emotional','Calm']);e.skin=pick(['Acne','Clear','Oily']);e.pain=Math.floor(rnd()*3);if(rnd()<0.6)e.symptoms=[pick(['Bloating','Breast tenderness','Headache'])];if(rnd()<0.3)e.notes='Felt tired in the evening.';}
+    e.symptoms=e.symptoms.filter(function(x,i,a){return a.indexOf(x)===i;}).map(function(n){return {name:n,custom:false};});
+    S.entries[e.date]=e;
+  }
+}
+
+/* ================= navigation / render ================= */
+function go(p){S.page=p;if(p==='log'){if(!S.logDate)S.logDate=fmt(today());loadForm(S.logDate);}
+  if(p==='calendar'){if(!S.selDate)S.selDate=fmt(today());if(!S.calMonth){var s=parse(S.selDate);S.calMonth=new Date(s.getFullYear(),s.getMonth(),1);}}
+  render();window.scrollTo(0,0);}
+function render(){
+  var app=$('#app');
+  if(!S.authed){app.innerHTML=welcome();return;}
+  var pages={dashboard:dashboard,calendar:calendar,log:logPage,insights:insights,phases:phases,report:report,settings:settings};
+  var inner=(pages[S.page]||dashboard)();
+  var navHtml=NAV.map(function(n){return '<button data-act="nav" data-page="'+n[0]+'"'+(S.page===n[0]?' aria-current="page"':'')+'>'+icon(n[2])+'<span>'+n[1]+'</span></button>';}).join('');
+  var status=S.sample?'Sample data (not saved)':S.guest?'Guest mode (not saved)':'Saved in this browser';
+  app.innerHTML='<div class="shell"><aside class="side glass"><div class="brand">'+MARK+'<div><b>Psycle</b><small>Your Cycle, Your Space.</small></div></div>'+
+    '<nav class="nav" aria-label="Main">'+navHtml+'</nav><div class="side-foot"><span>'+status+'</span><button class="btn ghost sm" data-act="logout">'+(S.guest?'Leave guest mode':'Log out')+'</button></div></aside><main class="main">'+inner+'</main></div>';
+}
+function head(t,sub){return '<div class="head"><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>';}
+function stat(k,v,s){return '<div class="glass stat"><div class="k">'+k+'</div><div class="v">'+esc(v)+'</div><div class="s">'+esc(s)+'</div></div>';}
+
+/* ================= welcome ================= */
+function welcome(){
+  var has=!!S.user.pinHash;
+  var title=has?(S.user.name?'Welcome back, '+esc(S.user.name):'Welcome back'):'Create your PIN';
+  var sub=has?'Enter your PIN to open your space.':'Choose a 4-6 digit PIN to keep your space private.';
+  var form=has?
+   '<form data-form="login" class="stack"><div class="field"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" autofocus></div><button class="btn" type="submit">Log in</button><button class="link" type="button" data-act="forgot">Forgot PIN?</button></form>':
+   '<form data-form="create" class="stack"><div class="field"><label for="nm">Your name (optional)</label><input id="nm" type="text" maxlength="'+LIM.name+'" autocomplete="off"></div><div class="field"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="field"><label for="pin2">Confirm PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><button class="btn" type="submit">Create PIN</button></form>';
+  return '<div class="welcome"><div class="wcard glass"><div class="logo">'+MARK.replace('width="34" height="34"','width="54" height="54"')+'<b>Psycle</b><span class="muted">Your Cycle, Your Space.</span></div>'+
+    '<div><h2>'+title+'</h2><p class="muted small" style="margin-top:6px">'+sub+'</p></div>'+form+
+    '<div class="stack" style="gap:10px"><button class="btn ghost" data-act="guest">Continue as guest</button><button class="link small" data-act="sample">Explore with sample data</button></div>'+
+    '<p class="muted small">Your data stays in this browser. No account, no server, no tracking.</p></div></div>';
+}
+async function submitCreate(){
+  var name=$('#nm').value.trim(),p1=$('#pin').value,p2=$('#pin2').value;
+  if(name.length>LIM.name)return toast('Your name can have at most '+LIM.name+' characters.',true);
+  if(!/^\d{4,6}$/.test(p1))return toast('A PIN has only digits, 4 to 6 of them.',true);
+  if(p1!==p2)return toast('The two PINs do not match.',true);
+  S.user={name:name,pinHash:await hashPin(p1),lock:true};S.guest=false;S.sample=false;
+  loadDataOnly();persist();S.authed=true;go('dashboard');
+}
+async function submitLogin(){
+  var p=$('#pin').value;
+  if(!p)return toast('Please enter your PIN.',true);
+  if(!/^\d{4,6}$/.test(p))return toast('A PIN contains only digits (4 to 6 of them).',true);
+  if(await hashPin(p)!==S.user.pinHash)return toast('Incorrect PIN. Please try again.',true);
+  S.guest=false;S.sample=false;S.authed=true;go('dashboard');
+}
+function loadDataOnly(){var u=S.user;loadAll();S.user=u;}
+async function wipe(){
+  [KEYS.user,KEYS.cycles,KEYS.entries].forEach(sdel);
+  S.user={name:'',pinHash:'',lock:true};S.cycles=[];S.entries={};S.guest=false;S.sample=false;S.authed=false;S.logDate=null;S.selDate=null;S.calMonth=null;
+}
+
+/* ================= dashboard ================= */
+function until(days){return days>1?'in '+days+' days':days===1?'tomorrow':days===0?'today':days===-1?'1 day late':(-days)+' days late';}
+function dashboard(){
+  var name=S.user.name,t=today(),has=C.has(),L=C.avgCycle(),rec=C.lengths().length;
+  var cards;
+  if(!has){cards=stat('Next Period','--','Start tracking')+stat('Current Cycle Day','--','Log your period')+stat('Cycle Phase','--','No data yet')+stat('Average Cycle Length',LIM.cycleDef+' days','default value');}
+  else{var n=C.next(),d=C.daysUntil();
+    cards=stat('Next Period',short(n),until(d))+stat('Current Cycle Day','Day '+C.currentDay(),'of about '+L)+stat('Cycle Phase',C.currentPhase(),'Estimate')+stat('Average Cycle Length',L+' days',rec===0?'default estimate':'from '+rec+(rec===1?' cycle':' cycles'));}
+  var msg;
+  if(!has)msg='Mark the first day of your period on the Calendar to get your first estimate.';
+  else{var dd=C.daysUntil();msg=dd>1?'Your next period is expected in '+dd+' days.':dd===1?'Your next period is expected tomorrow.':dd===0?'Your next period is expected today.':'Your period is '+(-dd)+(dd===-1?' day':' days')+' later than predicted.';}
+  var todayE=S.entries[fmt(t)],curMood=todayE?todayE.mood:'';
+  var mood=OPT.mood.map(function(m){return '<button class="chip'+(m===curMood?' on':'')+'" aria-pressed="'+(m===curMood)+'" data-act="quickMood" data-val="'+m+'">'+m+'</button>';}).join('');
+  var recent=Object.keys(S.entries).sort().reverse().slice(0,6).map(function(k){
+    var e=S.entries[k],txt='Mood: '+e.mood+' | Flow: '+e.flow+' | Pain: '+e.pain+'/5'+(e.symptoms.length?' | '+e.symptoms.map(function(s){return s.name;}).join(', '):'');
+    return '<button class="entry" data-act="openLog" data-date="'+e.date+'"><b>'+nice(parse(e.date))+'</b><span>'+esc(txt)+'</span></button>';}).join('')||'<p class="muted">No entries yet. Press a mood above to add your first one.</p>';
+  return '<div class="hello">'+'<h1>'+(name?'Hello, '+esc(name)+'!':'Hello, Welcome to Psycle!')+'</h1><p class="muted">Today is '+t.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.</p></div>'+
+    '<div class="grid g4">'+cards+'</div>'+
+    '<div class="glass pad stack" style="gap:6px"><div class="countdown">'+esc(has?until(C.daysUntil()).replace(/^./,function(c){return c.toUpperCase();}).replace(/^In /,'Next period in ').replace(/^Tomorrow$/,'Next period tomorrow').replace(/^Today$/,'Next period today'):'Start tracking your cycle.')+'</div><p>'+esc(msg)+'</p><p class="muted small">'+esc(C.note())+' All predictions are estimates based on your logged cycles. They are not medical advice.</p></div>'+
+    '<div class="grid g2"><div class="glass pad stack"><div><h2>Quick Log</h2><p class="muted small">How are you feeling today?</p></div><div class="chips">'+mood+'</div><div><button class="btn ghost" data-act="periodToday">Period started today</button></div></div>'+
+    '<div class="glass pad ringbox"><h2 style="align-self:flex-start">Cycle Overview</h2>'+ring()+'<div class="legend">'+[PH.M,PH.F,PH.O,PH.L].map(function(p){return '<span><i style="background:var('+PHVAR[p]+')"></i>'+p+'</span>';}).join('')+'</div></div></div>'+
+    '<div class="glass pad stack"><div><h2>Recent Entries</h2><p class="muted small">Click an entry to view or edit that day.</p></div><div class="entries">'+recent+'</div></div>';
+}
+function ring(){
+  var L=C.avgCycle(),P=C.avgPeriod(),ov=L-LIM.luteal,r=78,c=2*Math.PI*r,has=C.has();
+  var segs=[[PH.M,1,P],[PH.F,P+1,ov-2],[PH.O,ov-1,ov+1],[PH.L,ov+2,L]];
+  var arcs=segs.map(function(s){var f=Math.max(1,s[1]),t=Math.max(f,s[2]),len=c*(t-f+1)/L,off=c*(f-1)/L;
+    return '<circle class="arc" cx="100" cy="100" r="'+r+'" style="stroke:var('+PHVAR[s[0]]+')" stroke-dasharray="'+Math.max(len-2,1)+' '+(c-len+2)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 100 100)"/>';}).join('');
+  var mark='',t1,t2;
+  if(has){var day=Math.min(Math.max(C.currentDay(),1),L),a=((day-0.5)/L)*2*Math.PI-Math.PI/2;
+    mark='<circle class="mark" cx="'+(100+r*Math.cos(a)).toFixed(1)+'" cy="'+(100+r*Math.sin(a)).toFixed(1)+'" r="11"/>';
+    t1='Day '+C.currentDay();t2=C.currentPhase()+' (est.)';}
+  else{t1='No data';t2='Log your period';}
+  return '<svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Cycle overview: '+esc(t1+', '+t2)+'"><circle class="track" cx="100" cy="100" r="'+r+'"/>'+(has?arcs:'')+mark+
+    '<text x="100" y="98" font-size="26" style="font-family:var(--font-display);font-weight:700">'+esc(t1)+'</text><text x="100" y="120" font-size="12" style="fill:var(--muted)">'+esc(t2)+'</text></svg>';
+}
+
+/* ================= calendar ================= */
+function calendar(){
+  var m=S.calMonth,y=m.getFullYear(),mo=m.getMonth(),lead=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate(),t=today(),cells='';
+  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(w){cells+='<div class="wd">'+w+'</div>';});
+  for(var i=0;i<lead;i++)cells+='<div class="day blank"></div>';
+  for(var d=1;d<=days;d++){
+    var dt=new Date(y,mo,d),ds=fmt(dt),cls='day';
+    if(C.isPeriodDay(dt))cls+=' per';else if(C.isPredicted(dt))cls+=' pred';
+    if(diff(t,dt)===0)cls+=' today';if(ds===S.selDate)cls+=' sel';if(isFuture(dt))cls+=' fut';
+    cells+='<button class="'+cls+'" data-act="calSel" data-date="'+ds+'" aria-label="'+nice(dt)+'" aria-pressed="'+(ds===S.selDate)+'">'+d+(S.entries[ds]?'<span class="dot"></span>':'')+'</button>';
+  }
+  var sel=parse(S.selDate),fut=isFuture(sel),cyc=C.cycleAt(sel),status;
+  if(cyc){var n=diff(parse(cyc.start),sel)+1;status='Recorded period day (day '+n+(cyc.end?' of '+(diff(parse(cyc.start),parse(cyc.end))+1):', no end date yet')+(cyc.end?')':')');}
+  else if(C.isPredicted(sel))status='Predicted period day (estimate)';else status='No period recorded for this day.';
+  var cd=C.dayFor(sel),cycleText=cd>0?'Cycle day '+cd+', '+C.phaseFor(cd,C.avgCycle(),C.avgPeriod())+' phase (estimate).':'';
+  var e=S.entries[S.selDate],entryText=e?'Logged: mood '+e.mood.toLowerCase()+', flow '+e.flow.toLowerCase()+', pain '+e.pain+'/5.'+(e.symptoms.length?' Symptoms: '+e.symptoms.map(function(s){return s.name;}).join(', ')+'.':''):'No health entry for this day.';
+  var nx=C.next();
+  return head('Period Calendar','Click a date to see details, then mark when your period starts or ends.')+
+   '<div class="grid g2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))"><div class="glass pad"><div class="calhead"><h2>'+m.toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</h2><div class="row"><button class="btn ghost sm" data-act="calPrev" aria-label="Previous month">&#8249; Previous</button><button class="btn ghost sm" data-act="calToday">Today</button><button class="btn ghost sm" data-act="calNext" aria-label="Next month">Next &#8250;</button></div></div><div class="cal">'+cells+'</div>'+
+   '<div class="legend" style="margin-top:14px"><span><i class="sw" style="background:var(--period)"></i>Recorded period</span><span><i class="sw" style="background:var(--pred)"></i>Predicted (estimate)</span><span><i class="sw" style="background:var(--field);position:relative"></i>Dot: day has a health log</span><span><i class="sw" style="border:2px solid var(--fg);background:transparent"></i>Today</span></div></div>'+
+   '<div class="glass pad stack"><div><h2>'+nice(sel)+'</h2><p class="muted small">'+sel.toLocaleDateString('en-GB',{weekday:'long'})+'</p></div><p><b>'+esc(status)+'</b></p>'+(cycleText?'<p>'+esc(cycleText)+'</p>':'')+'<p>'+esc(entryText)+'</p><p class="muted small">'+(nx?'Next predicted start: '+nice(nx)+' (estimate).':'Start tracking your cycle.')+'</p>'+
+   '<div class="stack" style="gap:10px"><button class="btn" data-act="markStart"'+(fut?' disabled':'')+'>Mark period start</button><button class="btn" data-act="markEnd"'+(fut?' disabled':'')+'>Mark period end</button><button class="btn ghost" data-act="removePeriod">Remove period record</button><button class="btn ghost" data-act="logSel"'+(fut?' disabled':'')+'>Log this day</button></div>'+(fut?'<p class="muted small">You can only log health entries for today or earlier days.</p>':'')+'</div></div>';
+}
+
+/* ================= daily log ================= */
+function loadForm(ds){
+  var e=S.entries[ds];
+  F=e?{mood:e.mood,flow:e.flow,energy:e.energy,skin:e.skin,sleep:e.sleep,pain:e.pain,symptoms:e.symptoms.map(function(s){return {name:s.name,custom:!!s.custom};}),notes:e.notes||''}
+    :{mood:'',flow:'None',energy:'Medium',skin:'Clear',sleep:'Average',pain:0,symptoms:[],notes:''};
+}
+function chipGroup(g,list){return '<div class="chips" data-group="'+g+'">'+list.map(function(v){var on=F[g]===v;return '<button type="button" class="chip'+(on?' on':'')+'" aria-pressed="'+on+'" data-act="chip" data-group="'+g+'" data-val="'+v+'">'+v+'</button>';}).join('')+'</div>';}
+function symChips(){
+  var names=OPT.symptoms.slice();F.symptoms.forEach(function(s){if(!names.some(function(n){return n.toLowerCase()===s.name.toLowerCase();}))names.push(s.name);});
+  return names.map(function(n){var on=F.symptoms.some(function(s){return s.name.toLowerCase()===n.toLowerCase();});return '<button type="button" class="chip'+(on?' on':'')+'" aria-pressed="'+on+'" data-act="toggleSym" data-val="'+esc(n)+'">'+esc(n)+'</button>';}).join('');
+}
+function logPage(){
+  var ds=S.logDate,d=parse(ds),isToday=diff(today(),d)===0,has=!!S.entries[ds];
+  return head('Daily Health Log','Choose the options that fit, then press Save Entry. It only takes a minute.')+
+  '<div class="glass pad row between"><div class="row"><button class="btn ghost sm" data-act="logPrev">&#8249; Previous day</button><button class="btn ghost sm" data-act="logNext"'+(isToday?' disabled':'')+'>Next day &#8250;</button></div><h2>'+nice(d)+'</h2><div class="field" style="flex-direction:row;align-items:center"><label for="logDate">Go to date</label><input id="logDate" type="date" value="'+ds+'" max="'+fmt(today())+'" style="width:auto"></div></div>'+
+  '<div class="glass pad stack" style="gap:20px"><h2>How are you today?</h2>'+
+  '<div class="sec"><b>Menstrual flow</b>'+chipGroup('flow',OPT.flow)+'</div>'+
+  '<div class="sec"><b>Pain level</b><input id="pain" type="range" min="0" max="5" step="1" value="'+F.pain+'" aria-describedby="painL"><span id="painL" class="muted small">Selected: '+F.pain+' / 5 (0 = no pain, 5 = severe)</span></div>'+
+  '<div class="sec"><b>Mood</b>'+chipGroup('mood',OPT.mood)+'</div>'+
+  '<div class="sec"><b>Energy level</b>'+chipGroup('energy',OPT.energy)+'</div>'+
+  '<div class="sec"><b>Skin condition</b>'+chipGroup('skin',OPT.skin)+'</div>'+
+  '<div class="sec"><b>Sleep quality</b>'+chipGroup('sleep',OPT.sleep)+'</div></div>'+
+  '<div class="glass pad stack"><div><h2>Physical symptoms</h2><p class="muted small">Select all that apply.</p></div><div class="chips" id="symChips">'+symChips()+'</div>'+
+  '<div class="row"><div class="field" style="flex:1;min-width:180px"><label for="tag">Add your own tag</label><input id="tag" type="text" maxlength="'+LIM.tag+'" placeholder="For example: Dizzy" autocomplete="off"></div><button class="btn ghost" style="align-self:flex-end" data-act="addTag">Add tag</button></div></div>'+
+  '<div class="glass pad stack"><div><h2>Notes</h2><p class="muted small">Anything you noticed today (max '+LIM.notes+' characters).</p></div><textarea id="notes" maxlength="'+(LIM.notes+50)+'" aria-label="Notes">'+esc(F.notes)+'</textarea><div class="counter" id="ncount">'+F.notes.length+' / '+LIM.notes+'</div></div>'+
+  '<div class="row"><button class="btn" data-act="saveEntry">Save Entry</button><button class="btn ghost" data-act="clearForm">Clear form</button><button class="btn ghost" data-act="deleteEntry"'+(has?'':' disabled')+'>Delete entry</button></div>';
+}
+function changeLogDate(ds){S.logDate=ds;loadForm(ds);render();}
+function saveEntry(){
+  var d=parse(S.logDate);
+  try{
+    if(isFuture(d))throw new Error('You cannot log a day in the future.');
+    if(!F.mood)throw new Error('Please choose your mood before saving.');
+    if(F.notes.length>LIM.notes)throw new Error('Your notes are too long ('+F.notes.length+' characters). The limit is '+LIM.notes+'.');
+    S.entries[S.logDate]={date:S.logDate,flow:F.flow,pain:F.pain,mood:F.mood,energy:F.energy,skin:F.skin,sleep:F.sleep,symptoms:F.symptoms.map(function(s){return {name:s.name,custom:s.custom};}),notes:F.notes.trim()};
+    persist();toast('Your entry for '+nice(d)+' was saved.'+(S.guest?' Guest mode: it will be forgotten when you close Psycle.':''));render();
+  }catch(e){toast(e.message,true);}
+}
+
+/* ================= insights ================= */
+function bars(map,suffix){
+  var l=I.sort(map);if(!l.length)return '<p class="muted">Nothing logged yet.</p>';var mx=l[0][1];
+  return '<div class="bars">'+l.map(function(p){return '<div class="bar"><span>'+esc(p[0])+'</span><span class="bt"><i style="width:'+(p[1]/mx*100)+'%"></i></span><span class="bv">'+p[1]+(suffix||'')+'</span></div>';}).join('')+'</div>';
+}
+function insights(){
+  var n=entryList().length;
+  if(!n&&!C.has())return head('Insights','Simple statistics from your logs.')+'<div class="glass pad"><p>Nothing to show yet. Log a period on the Calendar and add a few daily entries, and patterns will appear here.</p></div>';
+  var s=C.sorted(),lenBars={},lenLabels=[];
+  for(var i=1;i<s.length;i++){var l=diff(parse(s[i-1].start),parse(s[i].start));if(l>=LIM.cycleMin&&l<=LIM.cycleMax)lenLabels.push([short(parse(s[i-1].start))+' to '+short(parse(s[i].start)),l]);}
+  var lm=lenLabels.reduce(function(a,p){return Math.max(a,p[1]);},1);
+  var lenHtml=lenLabels.length?'<div class="bars">'+lenLabels.map(function(p){return '<div class="bar"><span>'+p[0]+'</span><span class="bt"><i style="width:'+(p[1]/lm*100)+'%"></i></span><span class="bv">'+p[1]+' d</span></div>';}).join('')+'</div>':'<p class="muted">Log at least two periods to see cycle lengths.</p>';
+  var bd=I.byDay(),keys=Object.keys(bd).map(Number),N=Math.max(C.avgCycle(),keys.length?Math.max.apply(null,keys):0),mx=Math.max.apply(null,keys.concat([1])),W=600,H=140,pl=8,bw=(W-pl*2)/N,chart='';
+  for(var d=1;d<=N;d++){var v=bd[d]||0,h=v/mx*(H-34);chart+=(v?'<rect x="'+(pl+(d-1)*bw+1).toFixed(1)+'" y="'+(H-22-h).toFixed(1)+'" width="'+Math.max(bw-2,1).toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2"><title>Day '+d+': '+v+'</title></rect>':'');
+    if(d===1||d%7===0)chart+='<text x="'+(pl+(d-0.5)*bw).toFixed(1)+'" y="'+(H-6)+'">'+d+'</text>';}
+  var chartHtml=keys.length?'<svg class="colchart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Symptoms logged per cycle day"><line x1="'+pl+'" x2="'+(W-pl)+'" y1="'+(H-22)+'" y2="'+(H-22)+'"/>'+chart+'</svg><p class="muted small" style="text-align:center">Cycle day</p>':'<p class="muted">Log symptoms to see when they tend to appear in your cycle.</p>';
+  return head('Insights','Simple statistics from your logs. They describe your own data and are not medical advice.')+
+   '<div class="grid g4">'+stat('Entries logged',String(n),'days with a health log')+stat('Average cycle',C.avgCycle()+' days',C.lengths().length?'from '+C.lengths().length+' cycle(s)':'default estimate')+stat('Average period',C.avgPeriod()+' days','from ended periods')+stat('Average pain',I.avgPain().toFixed(1)+' / 5','across all entries')+'</div>'+
+   '<div class="glass pad"><p><b>Most common symptom:</b> '+esc(I.top(I.symptoms()))+' &nbsp;·&nbsp; <b>Most common mood:</b> '+esc(I.top(I.moods()))+(C.inconsistent()?'<br><span class="muted small">Your cycle lengths vary by more than 7 days, so predictions may be less reliable.</span>':'')+'</p></div>'+
+   '<div class="grid g2"><div class="glass pad stack"><h2>Cycle lengths</h2>'+lenHtml+'</div><div class="glass pad stack"><h2>Symptoms by cycle day</h2>'+chartHtml+'</div>'+
+   '<div class="glass pad stack"><h2>Symptom frequency</h2>'+bars(I.symptoms())+'</div><div class="glass pad stack"><h2>Mood frequency</h2>'+bars(I.moods())+'</div><div class="glass pad stack"><h2>Flow (days logged)</h2>'+bars(I.flows())+'</div></div>';
+}
+
+/* ================= phases ================= */
+function phases(){
+  var L=C.avgCycle(),P=C.avgPeriod(),cur=C.currentPhase();
+  var info=[
+   [PH.M,'The uterine lining sheds. Energy and mood can dip, and cramps are common.','Rest when you can, keep warm, drink water. Gentle movement such as walking or stretching often helps.'],
+   [PH.F,'Estrogen rises as the body prepares an egg. Many people feel more energetic and focused.','A good time for new plans, workouts and learning. Sleep and appetite are often steady.'],
+   [PH.O,'An egg is released around the middle of the cycle, estimated about '+LIM.luteal+' days before the next period. Energy and mood are often at a peak.','Stay hydrated. Social energy tends to be high, and some people notice mild one-sided cramps.'],
+   [PH.L,'Progesterone rises. Bloating, tender breasts, cravings and mood changes are common before the next period.','Prioritise sleep and balanced meals, go lighter on workouts if you are tired, and log symptoms to spot your own patterns.']];
+  return head('Cycle Phases','Day ranges below use your average cycle of '+L+' days and period of '+P+' days'+(C.has()?'':' (defaults until you log a period)')+'. They are estimates.')+
+   '<div class="grid g2">'+info.map(function(p){var on=p[0]===cur;return '<div class="glass pad phase'+(on?' cur':'')+'"><div class="top"><span class="dotp" style="background:var('+PHVAR[p[0]]+')"></span><h2>'+p[0]+'</h2>'+(on?'<span class="here">You are here</span>':'')+'</div><p><b>'+C.range(p[0],L,P)+'</b></p><p>'+p[1]+'</p><p class="muted">'+p[2]+'</p></div>';}).join('')+'</div>'+
+   '<div class="glass pad"><p class="muted small">These descriptions are general information, not medical advice. Talk to a doctor if your cycles are very irregular, very painful or very heavy.</p></div>';
+}
+
+/* ================= report ================= */
+function reportData(){
+  var s=C.sorted(),rows=s.map(function(c,i){var len=i>0?diff(parse(s[i-1].start),parse(c.start)):null;return [nice(parse(c.start)),c.end?nice(parse(c.end)):'ongoing',c.end?(diff(parse(c.start),parse(c.end))+1)+' d':'-',len!=null?len+' d':'-'];}).reverse();
+  var ent=Object.keys(S.entries).sort().reverse().slice(0,30).map(function(k){var e=S.entries[k];return [nice(parse(e.date)),e.flow,e.pain+'/5',e.mood,e.energy,e.symptoms.map(function(x){return x.name;}).join(', ')||'-'];});
+  var nx=C.next();
+  return {summary:[['Average cycle length',C.avgCycle()+' days'],['Average period length',C.avgPeriod()+' days'],['Last period start',C.lastStart()?nice(C.lastStart()):'None recorded'],['Next period (estimate)',nx?nice(nx):'Not available'],['Entries logged',String(entryList().length)],['Average pain',I.avgPain().toFixed(1)+' / 5'],['Most common symptom',I.top(I.symptoms())],['Most common mood',I.top(I.moods())]],cycles:rows,entries:ent};
+}
+function tbl(h,rows){return '<div class="tablewrap"><table><thead><tr>'+h.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr></thead><tbody>'+(rows.length?rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(c)+'</td>';}).join('')+'</tr>';}).join(''):'<tr><td colspan="'+h.length+'" class="muted">No data yet.</td></tr>')+'</tbody></table></div>';}
+function report(){
+  var r=reportData();
+  return head('PDF Report','A summary you can keep or share with your doctor. It is built from your logs and updates as you add more.')+
+   '<div class="glass pad stack"><div class="row between"><h2>Psycle health report</h2><button class="btn" data-act="pdf">Download PDF</button></div><p class="muted small">Prepared '+nice(today())+(S.user.name?' for '+esc(S.user.name):'')+'</p>'+
+   '<div class="grid g4">'+r.summary.map(function(p){return '<div><div class="muted small">'+p[0]+'</div><b>'+esc(p[1])+'</b></div>';}).join('')+'</div></div>'+
+   '<div class="glass pad stack"><h2>Cycle history</h2>'+tbl(['Start','End','Period','Cycle length'],r.cycles)+'</div>'+
+   '<div class="glass pad stack"><h2>Recent entries (last 30)</h2>'+tbl(['Date','Flow','Pain','Mood','Energy','Symptoms'],r.entries)+'</div>'+
+   '<p class="muted small">Predictions are estimates, not medical advice.</p>';
+}
+function makePdf(){
+  var lib=window.jspdf&&window.jspdf.jsPDF;if(!lib)return toast('PDF tools could not load. Check your connection and try again.',true);
+  try{
+    var r=reportData(),doc=new lib({unit:'pt',format:'a4'}),y=56,L=48,R=547;
+    function ensure(h){if(y+h>790){doc.addPage();y=56;}}
+    function clean(s){return String(s).replace(/[^\x20-\x7E -ÿ]/g,'?');}
+    doc.setFont('helvetica','bold');doc.setFontSize(22);doc.setTextColor(184,70,122);doc.text('Psycle Health Report',L,y);y+=22;
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(110,80,100);doc.text(clean('Prepared '+nice(today())+(S.user.name?' for '+S.user.name:'')),L,y);y+=26;
+    function h2(t){ensure(40);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(74,44,63);doc.text(t,L,y);y+=8;doc.setDrawColor(241,211,225);doc.line(L,y,R,y);y+=16;}
+    h2('Summary');doc.setFontSize(10.5);
+    r.summary.forEach(function(p){ensure(16);doc.setFont('helvetica','bold');doc.setTextColor(74,44,63);doc.text(p[0],L,y);doc.setFont('helvetica','normal');doc.text(clean(p[1]),L+180,y);y+=16;});
+    y+=10;
+    function table(title,head,rows,cols){h2(title);doc.setFontSize(9);ensure(18);doc.setFont('helvetica','bold');doc.setTextColor(110,80,100);head.forEach(function(x,i){doc.text(x,cols[i],y);});y+=14;
+      doc.setFont('helvetica','normal');doc.setTextColor(74,44,63);
+      if(!rows.length){doc.text('No data yet.',L,y);y+=16;}
+      rows.forEach(function(row){var lines=row.map(function(c,i){var w=(cols[i+1]||R)-cols[i]-8;return doc.splitTextToSize(clean(c),w);});var h=Math.max.apply(null,lines.map(function(l){return l.length;}))*11+4;ensure(h);lines.forEach(function(l,i){doc.text(l,cols[i],y);});y+=h;});y+=12;}
+    table('Cycle history',['Start','End','Period','Cycle length'],r.cycles,[L,170,300,390]);
+    table('Recent entries (last 30)',['Date','Flow','Pain','Mood','Energy','Symptoms'],r.entries,[L,125,185,225,295,355]);
+    ensure(30);doc.setFontSize(8.5);doc.setTextColor(110,80,100);doc.text('Predictions are estimates based on logged data. This report is not medical advice.',L,y);
+    doc.save('Psycle-report-'+fmt(today())+'.pdf');toast('Your PDF report was created.');
+  }catch(e){toast('The PDF could not be created. '+e.message,true);}
+}
+
+/* ================= settings ================= */
+function csv(){
+  var q=function(s){s=String(s==null?'':s);return /[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  var out=['type,date,end,flow,pain,mood,energy,skin,sleep,symptoms,notes'];
+  C.sorted().forEach(function(c){out.push(['period',c.start,c.end||''].map(q).join(','));});
+  entryList().forEach(function(e){out.push(['entry',e.date,'',e.flow,e.pain,e.mood,e.energy,e.skin,e.sleep,e.symptoms.map(function(s){return s.name;}).join(';'),e.notes].map(q).join(','));});
+  return out.join('\n');
+}
+function settings(){
+  var guest=S.guest;
+  return head('Settings & Privacy','Everything stays in this browser. Nothing is sent anywhere.')+
+  (guest?'<div class="glass pad"><p><b>'+(S.sample?'You are viewing sample data.':'You are in guest mode.')+'</b> Nothing is saved, and it will be forgotten when you leave. Log out and create a PIN to keep your own data.</p></div>':'')+
+  '<div class="grid g2"><div class="glass pad stack"><h2>Profile</h2><form data-form="name" class="stack"><div class="field"><label for="sname">Your name</label><input id="sname" type="text" maxlength="'+LIM.name+'" value="'+esc(S.user.name)+'"></div><div><button class="btn" type="submit">Save name</button></div></form></div>'+
+  '<div class="glass pad stack"><h2>PIN lock</h2>'+(guest?'<p class="muted">Available once you create your own space.</p>':
+   '<label class="toggle"><input id="lock" type="checkbox" data-act="toggleLock"'+(S.user.lock?' checked':'')+'><span>Ask for my PIN every time I open Psycle</span></label>'+
+   '<form data-form="pin" class="stack">'+(S.user.pinHash?'<div class="field"><label for="curpin">Current PIN</label><input id="curpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>':'')+'<div class="field"><label for="newpin">New PIN (4-6 digits)</label><input id="newpin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div class="field"><label for="newpin2">Confirm new PIN</label><input id="newpin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div><div><button class="btn" type="submit">'+(S.user.pinHash?'Change PIN':'Set PIN')+'</button></div></form>')+'</div></div>'+
+  '<div class="glass pad stack"><h2>Your data</h2><p class="muted">Export a backup of every period and daily entry as a CSV file. Delete removes everything from this browser for good.</p><div class="row"><button class="btn ghost" data-act="exportCsv">Download CSV</button><button class="btn ghost" data-act="copyCsv">Copy CSV</button>'+(guest?'':'<button class="btn danger" data-act="deleteAll">Delete all data</button>')+'</div></div>'+
+  '<div class="glass pad"><p class="muted small">Psycle 1.0. Predictions and phase ranges are estimates from the dates you log. They are not medical advice.</p></div>';
+}
+
+/* ================= events ================= */
+var A={
+  nav:function(t){go(t.dataset.page);},
+  logout:async function(){
+    if(S.guest){var ok=await ask('Leave guest mode','Everything you entered in guest mode will be forgotten.','Leave',true);if(!ok)return;}
+    S.guest=false;S.sample=false;S.authed=false;S.page='dashboard';S.logDate=null;S.selDate=null;S.calMonth=null;loadAll();render();},
+  guest:async function(){
+    var ok=await ask('Guest mode','Guest mode keeps your entries only until you close Psycle.\nNothing is saved in this browser.\n\nContinue as guest?','Continue');if(!ok)return;
+    S.guest=true;S.sample=false;S.cycles=[];S.entries={};S.user={name:'',pinHash:'',lock:false};S.authed=true;go('dashboard');},
+  sample:function(){S.guest=true;S.sample=true;S.user={name:'',pinHash:'',lock:false};sampleData();S.authed=true;go('dashboard');},
+  forgot:async function(){
+    var ok=await ask('Reset PIN','Psycle cannot recover a forgotten PIN.\nResetting will permanently delete ALL saved Psycle data in this browser.\n\nDelete everything and start again?','Delete everything',true);
+    if(!ok)return;await wipe();render();toast('Everything was deleted. You can start again.');},
+  quickMood:function(t){
+    var ds=fmt(today()),e=S.entries[ds]||{date:ds,flow:'None',pain:0,mood:'',energy:'Medium',skin:'Clear',sleep:'Average',symptoms:[],notes:''};
+    e.mood=t.dataset.val;S.entries[ds]=e;persist();render();toast('Your mood was saved.');},
+  periodToday:function(){try{addPeriodStart(fmt(today()));render();toast('Your period start was saved for today.');}catch(e){toast(e.message,true);}},
+  openLog:function(t){S.logDate=t.dataset.date;go('log');},
+  calPrev:function(){var m=S.calMonth;S.calMonth=new Date(m.getFullYear(),m.getMonth()-1,1);render();},
+  calNext:function(){var m=S.calMonth;S.calMonth=new Date(m.getFullYear(),m.getMonth()+1,1);render();},
+  calToday:function(){var t=today();S.calMonth=new Date(t.getFullYear(),t.getMonth(),1);S.selDate=fmt(t);render();},
+  calSel:function(t){S.selDate=t.dataset.date;render();},
+  markStart:function(){try{addPeriodStart(S.selDate);render();toast('Period start saved.');}catch(e){toast(e.message,true);}},
+  markEnd:function(){try{setPeriodEnd(S.selDate);render();toast('Period end saved.');}catch(e){toast(e.message,true);}},
+  removePeriod:async function(){
+    if(!C.cycleAt(parse(S.selDate)))return toast('There is no recorded period on this date.',true);
+    var ok=await ask('Remove period','Remove the period record that includes '+nice(parse(S.selDate))+'?','Remove',true);if(!ok)return;
+    removePeriod(S.selDate);render();toast('Period record removed.');},
+  logSel:function(){S.logDate=S.selDate;go('log');},
+  logPrev:function(){changeLogDate(fmt(addDays(parse(S.logDate),-1)));},
+  logNext:function(){if(diff(today(),parse(S.logDate))<0)changeLogDate(fmt(addDays(parse(S.logDate),1)));},
+  chip:function(t){var g=t.dataset.group;F[g]=t.dataset.val;t.parentNode.querySelectorAll('.chip').forEach(function(b){var on=b===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});},
+  toggleSym:function(t){var n=t.dataset.val,i=F.symptoms.findIndex(function(s){return s.name.toLowerCase()===n.toLowerCase();});
+    if(i>=0)F.symptoms.splice(i,1);else F.symptoms.push({name:n,custom:false});$('#symChips').innerHTML=symChips();},
+  addTag:function(){
+    var inp=$('#tag'),tag=inp.value.trim().replace(/\s+/g,' ');
+    try{
+      if(!tag)throw new Error('Type a tag first, for example: Dizzy');
+      if(tag.length>LIM.tag)throw new Error('A tag can have at most '+LIM.tag+' characters.');
+      if(/[,;]/.test(tag))throw new Error('A tag cannot contain commas or semicolons.');
+      if(!F.symptoms.some(function(s){return s.name.toLowerCase()===tag.toLowerCase();})){
+        var builtin=OPT.symptoms.find(function(s){return s.toLowerCase()===tag.toLowerCase();});
+        F.symptoms.push({name:builtin||tag,custom:!builtin});}
+      inp.value='';$('#symChips').innerHTML=symChips();
+    }catch(e){toast(e.message,true);}},
+  saveEntry:saveEntry,
+  clearForm:function(){loadForm('__none__');render();},
+  deleteEntry:async function(){
+    if(!S.entries[S.logDate])return;
+    var ok=await ask('Delete entry','Delete the entry for '+nice(parse(S.logDate))+'?','Delete',true);if(!ok)return;
+    delete S.entries[S.logDate];persist();loadForm(S.logDate);render();toast('The entry was deleted.');},
+  pdf:makePdf,
+  toggleLock:function(t){S.user.lock=t.checked;persist();toast(t.checked?'PIN lock is on.':'PIN lock is off. Psycle will open without asking for your PIN.');},
+  exportCsv:function(){
+    try{var b=new Blob([csv()],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='psycle-backup-'+fmt(today())+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Your backup was created.');}
+    catch(e){toast('The download did not start. Use Copy CSV instead.',true);}},
+  copyCsv:function(){
+    var text=csv();
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast('CSV copied.');},function(){toast('Copying was blocked by the browser.',true);});}
+    else toast('Copying is not available here.',true);},
+  deleteAll:async function(){
+    var ok=await ask('Delete all data','This permanently deletes every period, entry and your PIN from this browser.','Delete everything',true);if(!ok)return;
+    await wipe();render();toast('Everything was deleted.');}
+};
+var app=$('#app');
+app.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(!t||t.tagName==='INPUT')return;var f=A[t.dataset.act];if(f)f(t);});
+app.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='logDate'&&t.value){if(isFuture(parse(t.value)))return toast('You cannot log a day in the future.',true);changeLogDate(t.value);}
+  if(t.dataset&&t.dataset.act==='toggleLock')A.toggleLock(t);
+});
+app.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.id==='pain'){F.pain=Number(t.value);$('#painL').textContent='Selected: '+F.pain+' / 5 (0 = no pain, 5 = severe)';}
+  if(t.id==='notes'){F.notes=t.value;$('#ncount').textContent=t.value.length+' / '+LIM.notes;}
+});
+app.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='tag'){e.preventDefault();A.addTag();}});
+app.addEventListener('submit',async function(e){
+  e.preventDefault();var k=e.target.dataset.form;
+  if(k==='create')return submitCreate();
+  if(k==='login')return submitLogin();
+  if(k==='name'){var n=$('#sname').value.trim();if(n.length>LIM.name)return toast('Your name can have at most '+LIM.name+' characters.',true);S.user.name=n;persist();toast('Your name was saved.');return;}
+  if(k==='pin'){
+    var cur=$('#curpin'),p1=$('#newpin').value,p2=$('#newpin2').value;
+    if(cur&&(await hashPin(cur.value))!==S.user.pinHash)return toast('Your current PIN is incorrect.',true);
+    if(!/^\d{4,6}$/.test(p1))return toast('A PIN has only digits, 4 to 6 of them.',true);
+    if(p1!==p2)return toast('The two PINs do not match.',true);
+    S.user.pinHash=await hashPin(p1);persist();render();toast('Your PIN was saved.');}
+});
+
+/* ================= start ================= */
+loadAll();
+if(S.user.pinHash&&!S.user.lock){S.authed=true;go('dashboard');}else render();
+})();
+</script>
